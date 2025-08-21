@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fish Farm Tycoon</title>
+  <style>
+    :root{
+      --bg:#0b1320;            /* Deep navy */
+      --panel:#111b2e;         /* Panels */
+      --card:#0e1a2a;          /* Cards */
+      --text:#e8f1ff;          /* Primary text */
+      --muted:#9fb3d1;         /* Muted text */
+      --accent:#5cc8ff;        /* Accent */
+      --accent-2:#73ffa9;      /* Profit green */
+      --warn:#ffcc66;          /* Warning */
+      --danger:#ff7a7a;        /* Danger */
+      --good:#62ffa3;          /* Good */
+      --bad:#ff9a9a;           /* Bad */
+      --shadow: 0 10px 25px rgba(0,0,0,.35);
+      --radius: 16px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; background: radial-gradient(1200px 800px at 10% -10%, #123 0%, #0b1320 45%, #070d16 100%);
+      color:var(--text); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      display:flex; flex-direction:column;
+      transition: background .2s ease-out;
+    }
+    /* Pixel style toggle */
+    body.pixel{
+      image-rendering: pixelated;
+      background:
+        repeating-linear-gradient(0deg, #0b1320, #0b1320 4px, #0d1526 4px, #0d1526 8px),
+        repeating-linear-gradient(90deg, #0b1320, #0b1320 4px, #0d1526 4px, #0d1526 8px);
+    }
+
+    /* Top bar */
+    .topbar{
+      display:grid; grid-template-columns: 1fr auto auto auto auto auto auto; gap:12px; align-items:center;
+      padding:14px 18px; background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0));
+      border-bottom:1px solid rgba(255,255,255,.08);
+      position:sticky; top:0; z-index:10; backdrop-filter: blur(6px);
+    }
+    .brand{ display:flex; gap:12px; align-items:center; font-weight:700; letter-spacing:.4px }
+    .bubble{ width:32px; height:32px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #9ff 0%, #59b 60%, #267 100%); box-shadow: inset 0 0 10px rgba(255,255,255,.3), 0 4px 16px rgba(0,0,0,.45)}
+    .stat{ display:flex; gap:8px; align-items:center; padding:8px 12px; border-radius:999px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08)}
+    .stat b{font-variant-numeric:tabular-nums}
+    .pill{ padding:8px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); cursor:pointer; transition:.15s transform ease; user-select:none }
+    .pill:hover{ transform: translateY(-1px); }
+    .primary{ background:linear-gradient(180deg, #28b0ff, #0087d5); border:none; box-shadow: 0 6px 18px rgba(40,176,255,.25)}
+    .primary:hover{ filter:brightness(1.05)}
+    .green{ background:linear-gradient(180deg, #5bf2a2, #1fb976); border:none; box-shadow: 0 6px 18px rgba(91,242,162,.22)}
+    .danger{ background:linear-gradient(180deg, #ff9d9d, #ef5e5e)}
+
+    /* Layout */
+    .wrap{ display:grid; grid-template-columns: 1.2fr .8fr; gap:16px; padding:16px; flex:1; min-height:0 }
+    .left, .right{ background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; display:flex; flex-direction:column }
+
+    /* Ponds area */
+    .ponds{ display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:14px; padding:14px }
+    .pond{
+      background: conic-gradient(from 180deg at 50% 50%, rgba(150,200,255,.06), rgba(100,150,255,.08));
+      border:1px solid rgba(255,255,255,.08); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; min-height:220px; position:relative
+    }
+    body.pixel .pond{ background:
+      linear-gradient(180deg, rgba(0,80,140,.25), rgba(0,40,80,.45)),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.02), rgba(255,255,255,.02) 6px, rgba(255,255,255,.0) 6px, rgba(255,255,255,.0) 12px);
+    }
+
+    .pond-head{ display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:rgba(0,0,0,.18); border-bottom:1px solid rgba(255,255,255,.08) }
+    .pond-title{ font-weight:700 }
+    .pond-stats{ display:flex; gap:8px; align-items:center; color:var(--muted); font-size:.9rem }
+    .bar{ width:92px; height:8px; border-radius:999px; background:rgba(255,255,255,.12); overflow:hidden; position:relative }
+    .bar > span{ position:absolute; left:0; top:0; bottom:0; width:40%; background:linear-gradient(90deg, #69f, #2af); border-radius:999px }
+
+    .pond-canvas{ flex:1; background: linear-gradient(180deg, rgba(0,80,140,.25), rgba(0,40,80,.45)); position:relative }
+    .fish{ position:absolute; width:22px; height:12px; transform-origin:center; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+    .fish svg{ width:100%; height:100% }
+
+    .pond-actions{ display:flex; gap:8px; padding:10px; border-top:1px solid rgba(255,255,255,.08); background:rgba(0,0,0,.18) }
+    .btn{ padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.06); color:var(--text); cursor:pointer; transition:.15s; user-select:none }
+    .btn:hover{ transform: translateY(-1px) }
+    .btn:disabled{ opacity:.5; cursor:not-allowed; transform:none }
+
+    /* Sidebar */
+    .tabs{ display:flex; gap:6px; padding:10px; border-bottom:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.03) }
+    .tab{ padding:8px 12px; border-radius:10px; cursor:pointer; color:var(--muted); border:1px solid transparent }
+    .tab.active{ color:var(--text); border-color:rgba(255,255,255,.12); background:rgba(255,255,255,.06) }
+    .panel{ padding:12px; display:none; overflow:auto; min-height:0; flex:1 }
+    .panel.active{ display:block }
+
+    .shop-grid{ display:grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap:10px }
+    .card{ background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:12px; box-shadow:var(--shadow) }
+    .card h4{ margin:0 0 8px 0 }
+    .row{ display:flex; align-items:center; justify-content:space-between; gap:8px }
+    .small{ font-size:.9rem; color:var(--muted) }
+    .price{ color:var(--accent-2); font-weight:700 }
+    .danger-text{ color:var(--danger) }
+
+    /* Log */
+    .log{ max-height:160px; overflow:auto; padding:10px; background:rgba(0,0,0,.2); border-top:1px solid rgba(255,255,255,.08); font-size:.95rem }
+    .log p{ margin:.25rem 0 }
+    .muted{ color:var(--muted) }
+
+    /* Modal */
+    .modal{ position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:50 }
+    .modal.active{ display:flex }
+    .modal > .sheet{ width:min(560px, 96vw); background:var(--panel); border:1px solid rgba(255,255,255,.12); border-radius:18px; box-shadow:var(--shadow); padding:16px }
+    .sheet h3{ margin:0 0 12px }
+    .qty{ display:flex; gap:8px; align-items:center }
+    .qty input{ width:90px; padding:8px; border-radius:10px; border:1px solid rgba(255,255,255,.15); background:rgba(255,255,255,.06); color:var(--text) }
+
+    /* Footer */
+    .footer{ padding:8px 14px; font-size:.9rem; color:var(--muted); display:flex; gap:10px; justify-content:space-between; align-items:center; border-top:1px solid rgba(255,255,255,.08) }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding:.1rem .35rem; border:1px solid rgba(255,255,255,.25); border-bottom-width:2px; border-radius:6px; background:rgba(255,255,255,.08); color:var(--text) }
+
+    @media (max-width: 980px){ .wrap{ grid-template-columns:1fr } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand"><div class="bubble"></div> Fish Farm Tycoon</div>
+    <div class="stat" title="Your cash on hand"><span>💰</span> <span>Funds:</span> <b id="funds">$0</b></div>
+    <div class="stat" title="Day progression"><span>📆</span> <span>Day:</span> <b id="day">1</b></div>
+    <div class="stat" title="Market price multiplier"><span>📈</span> <span>Market:</span> <b id="market">1.00×</b></div>
+    <div class="stat" title="Research points"><span>🔬</span> <span>RP:</span> <b id="rp">0</b></div>
+    <div class="stat" title="Golden Scales (prestige)"><span>🐟</span> <span>GS:</span> <b id="gs">0</b></div>
+    <div class="stat" title="Pellet feed you can spend"><span>🍽️</span> <span>Feed:</span> <b id="feed">0</b></div>
+    <button id="pixelBtn" class="pill" title="Toggle pixel-art style">🎨 Pixel</button>
+    <button id="musicBtn" class="pill" title="Toggle background music">🎵 Music</button>
+    <button id="muteBtn" class="pill" title="Toggle sound effects">🔊 Sound</button>
+    <button id="pauseBtn" class="pill" title="Pause/Resume">⏸️ Pause</button>
+  </div>
+
+  <div class="wrap">
+    <section class="left">
+      <div class="ponds" id="ponds"></div>
+      <div class="log" id="log"></div>
+    </section>
+
+    <aside class="right">
+      <div class="tabs">
+        <div class="tab active" data-tab="shop">Shop</div>
+        <div class="tab" data-tab="upgrades">Upgrades</div>
+        <div class="tab" data-tab="research">Research</div>
+        <div class="tab" data-tab="achievements">Achievements</div>
+        <div class="tab" data-tab="genetics">Genetics</div>
+        <div class="tab" data-tab="prestige">Prestige</div>
+        <div class="tab" data-tab="help">Help</div>
+      </div>
+
+      <div class="panel active" id="panel-shop">
+        <h3>Buy Eggs & Feed</h3>
+        <div class="small muted">Select a pond first, then buy eggs to place into it. Each species grows and pays differently.</div>
+        <div class="shop-grid" id="shopList"></div>
+      </div>
+
+      <div class="panel" id="panel-upgrades">
+        <h3>Pond Upgrades</h3>
+        <div id="upgradeList" class="shop-grid"></div>
+      </div>
+
+      <div class="panel" id="panel-research">
+        <h3>Research Lab</h3>
+        <div class="small muted">Earn <b>Research Points (RP)</b> by selling fish and a little each day. Unlock global tech that upgrades your whole farm.</div>
+        <div id="researchList" class="shop-grid" style="margin-top:8px"></div>
+      </div>
+
+      <div class="panel" id="panel-achievements">
+        <h3>Achievements</h3>
+        <div id="achList" class="shop-grid"></div>
+      </div>
+
+      <div class="panel" id="panel-genetics">
+        <h3>Genetics Lab</h3>
+        <div class="card">
+          <h4>Selective Breeding (pond-level)</h4>
+          <p class="small">Train your stock for faster growth over generations. Each level gives <b>+6% growth</b> up to <span id="genCapText">+24%</span> per pond.</p>
+          <div class="row">
+            <span class="small">Cost scales per level.</span>
+            <button class="btn" id="geneticBoostBtn">Apply to Selected Pond</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-prestige">
+        <h3>Prestige — Golden Scales</h3>
+        <div class="card">
+          <p class="small">Convert your <b>run revenue</b> into <b>Golden Scales (GS)</b>. Each GS grants a permanent <b>+2% sell price</b> farm‑wide, and every 3 GS adds <b>+1% growth rate</b>. Prestige resets funds, ponds, and research, but keeps GS, lifetime stats, pixel/music/mute, and achievements.</p>
+          <div class="row"><span class="small">Run revenue:</span> <b id="runRev">$0</b></div>
+          <div class="row"><span class="small">GS you would earn now (1 per $20,000 run revenue):</span> <b id="gsEarn">0</b></div>
+          <div class="row" style="margin-top:8px; gap:8px; justify-content:flex-end">
+            <button class="btn danger" id="prestigeBtn">Prestige & Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-help">
+        <h3>How to Play</h3>
+        <div class="card">
+          <ul>
+            <li>Click a pond to select it. Buy eggs in <b>Shop</b>, keep water clean, and feed fish.</li>
+            <li>Fish grow automatically. When a fish hits <b>100% growth</b>, click <b>Sell Mature</b> (or use Auto‑Sell if researched).</li>
+            <li>Upgrade capacity, filters, auto-feeders, and guards in <b>Upgrades</b>.</li>
+            <li>Research global tech in <b>Research</b> to reduce costs and boost profits.</li>
+            <li>Achievements grant bonus RP when unlocked. Prestige to lock in permanent GS bonuses.</li>
+            <li>Shortcuts: <span class="kbd">Space</span> pause/resume, <span class="kbd">S</span> quick‑sell, <span class="kbd">A</span> toggle Auto‑Sell, <span class="kbd">M</span> mute SFX.</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="footer">
+    <div>💡 Tip: Research <b>Efficient Feed</b> & <b>Hatchery</b> early to scale faster. Prestige later for permanent GS.</div>
+    <div>
+      <button class="pill" id="saveBtn" title="Save to your browser">💾 Save</button>
+      <button class="pill" id="resetBtn" title="Hard reset game (keeps nothing)">🗑️ Reset</button>
+    </div>
+  </div>
+
+  <!-- Simple modal for quantity inputs -->
+  <div class="modal" id="modal">
+    <div class="sheet">
+      <h3 id="modalTitle">Buy</h3>
+      <div class="qty">
+        <label for="qtyInput">Quantity:</label>
+        <input id="qtyInput" type="number" min="1" step="1" value="10" />
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px">
+        <button class="btn" id="cancelModal">Cancel</button>
+        <button class="btn green" id="confirmModal">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  ;(() => {
+    /*********************
+     * Core Data & Utils *
+     *********************/
+    const SPECIES = {
+      Tilapia:   { eggPrice: 20, basePrice: 70,  growthRate: 0.9,  feed: 0.6, waterImpact: 0.35, color:'#7ec8a5' },
+      Koi:       { eggPrice: 55, basePrice: 160, growthRate: 0.62, feed: 0.75, waterImpact: 0.45, color:'#f7a540' },
+      Trout:     { eggPrice: 45, basePrice: 125, growthRate: 0.72, feed: 0.7,  waterImpact: 0.5,  color:'#7fa8ff' },
+      Catfish:   { eggPrice: 38, basePrice: 115, growthRate: 0.78, feed: 0.85, waterImpact: 0.6,  color:'#9b7f6b' },
+      Salmon:    { eggPrice: 75, basePrice: 225, growthRate: 0.58, feed: 1.0,  waterImpact: 0.75, color:'#ff6f6f' },
+    };
+    const POND_BASE_CAPACITY = 6;
+    const TICK_MS = 1000;          // 1 real sec per tick
+    const DAY_TICKS = 60;          // 60 secs per in-game day
+
+    const rnd = (min, max)=> Math.random()*(max-min)+min;
+    const clamp = (v, a, b)=> Math.max(a, Math.min(b, v));
+    const money = n => '$' + (Math.round(n).toLocaleString());
+
+    function uid(){ return Math.random().toString(36).slice(2,9) }
+
+    /** Fish factory */
+    function makeFish(species, pondGeneticBoost = 0){
+      const s = SPECIES[species];
+      return {
+        id: uid(),
+        species,
+        growth: 0,     // 0..100
+        hunger: 20,    // 0..100 (higher = hungrier)
+        health: 100,   // 0..100
+        valueMult: rnd(0.9, 1.15),
+        genetics: pondGeneticBoost, // inherited small boost
+        x: rnd(8, 92),
+        y: rnd(20, 86),
+        dir: Math.random()<.5 ? 1 : -1,
+        speed: rnd(0.4, 0.9), // px per tick relative
+      }
+    }
+
+    /** Game state */
+    const state = {
+      day: 1,
+      tick: 0,
+      running: true,
+      funds: 500,
+      feed: 40,
+      market: 1.0,   // multiplier
+      selectedPond: 0,
+      pixelMode: false,
+      muted: false,
+      musicOn: false,
+      research: { points: 0, unlocked: {} },
+      achievements: {},
+      stats: { eggsBought:0, fishSold:0, salmonSold:0, highestMarket:1.0, predatorDeterred:0, capacityUpgrades:0 },
+      meta: { gs:0, prestige:0, runEarnings:0, lifetimeEarnings:0 },
+      ponds: [ mkPond('Starter Pond') ],
+      log: [],
+    };
+
+    function mkPond(name){
+      return {
+        id: uid(), name,
+        fish: [],
+        water: 92, // 0..100
+        capacityLvl: 0, // +3 per level
+        feederLvl: 0,   // reduces hunger gain
+        filterLvl: 0,   // reduces water decay & disease
+        guardLvl: 0,    // mitigates predators
+        geneticLvl: 0,  // +6% growth per level (panel)
+        autoSell: false // toggled if researched
+      }
+    }
+
+    /*****************
+     * Persistence   *
+     *****************/
+    const SAVE_KEY = 'fishfarm_v3';
+    function save(){
+      try{ localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        toast('Game saved.'); sfx('ding');
+      }catch(e){ toast('Save failed. Storage may be full.', true); sfx('danger') }
+    }
+    function load(){
+      try{
+        const raw = localStorage.getItem(SAVE_KEY);
+        if(!raw){
+          // Migrate from older versions
+          const old2 = localStorage.getItem('fishfarm_v2');
+          const old1 = localStorage.getItem('fishfarm_v1');
+          const src = old2 || old1;
+          if(src){ Object.assign(state, JSON.parse(src));
+            state.meta = state.meta||{gs:0,prestige:0,runEarnings:0,lifetimeEarnings:0};
+            state.achievements = state.achievements||{};
+            state.stats = state.stats||{eggsBought:0, fishSold:0, salmonSold:0, highestMarket:1.0, predatorDeterred:0, capacityUpgrades:0};
+            for(const p of state.ponds){ if(p.autoSell===undefined) p.autoSell=false }
+          }
+          return;
+        }
+        const obj = JSON.parse(raw);
+        Object.assign(state, obj);
+        // Backfill
+        if(state.pixelMode===undefined) state.pixelMode=false;
+        if(state.muted===undefined) state.muted=false;
+        if(state.musicOn===undefined) state.musicOn=false;
+        if(!state.research) state.research = { points:0, unlocked:{} };
+        if(!state.achievements) state.achievements = {};
+        if(!state.stats) state.stats = { eggsBought:0, fishSold:0, salmonSold:0, highestMarket:1.0, predatorDeterred:0, capacityUpgrades:0 };
+        if(!state.meta) state.meta = { gs:0, prestige:0, runEarnings:0, lifetimeEarnings:0 };
+        for(const p of state.ponds){ if(p.autoSell===undefined) p.autoSell=false }
+      }catch(e){ console.warn('Load failed', e) }
+    }
+
+    /*****************
+     * Economy / UI  *
+     *****************/
+    function capacity(pond){ return POND_BASE_CAPACITY + pond.capacityLvl*3 }
+    function pondCleanCost(pond){ return 10 + pond.filterLvl*10 }
+
+    function eggCost(species){
+      const base = SPECIES[species].eggPrice;
+      const hatchery = researchUnlocked('Hatchery') ? 0.9 : 1.0; // -10%
+      return Math.round(base * hatchery);
+    }
+    function feedCost(qty){
+      const base = qty * 1.2; // $1.2 per pellet
+      const eff = researchUnlocked('Efficient Feed') ? 0.85 : 1.0; // -15%
+      return Math.ceil(base * eff);
+    }
+
+    function gsSellMult(){ return 1 + 0.02 * state.meta.gs }
+    function gsGrowthMult(){ return 1 + 0.01 * Math.floor(state.meta.gs/3) }
+
+    function sellPrice(f){
+      const base = SPECIES[f.species].basePrice;
+      const marketBoost = researchUnlocked('Market Analytics') ? 1.05 : 1.0;
+      return base * (0.8 + 0.2*(f.health/100)) * (1+f.genetics) * f.valueMult * state.market * marketBoost * gsSellMult();
+    }
+
+    function canAfford(x){ return state.funds >= x }
+
+    function addLog(msg, kind){
+      state.log.unshift({ t: Date.now(), msg, kind });
+      renderLog();
+    }
+
+    function toast(msg, danger=false){
+      addLog((danger? '⚠️ ' : 'ℹ️ ') + msg, danger ? 'danger' : 'info');
+    }
+
+    /*****************
+     * Web Audio SFX & Music *
+     *****************/
+    let AC = null; let musicTimer = null; let musicStepCount = 0;
+    function ensureAC(){
+      if(!AC){ const Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return null; AC = new Ctx(); }
+      return AC;
+    }
+
+    function sfx(type='click'){
+      if(state.muted) return;
+      if(!ensureAC()) return;
+      const now = AC.currentTime;
+      function beep(f=440, dur=0.08, gain=0.03, type='square'){
+        const o = AC.createOscillator(); const g = AC.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(gain, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        o.connect(g).connect(AC.destination); o.start(now); o.stop(now + dur);
+      }
+      switch(type){
+        case 'buy': beep(520, .09, .035); setTimeout(()=>beep(660,.07,.03,'triangle'), 50); break;
+        case 'sell': beep(620,.08,.035); setTimeout(()=>beep(820,.08,.03,'triangle'), 60); break;
+        case 'upgrade': beep(740,.1,.04); setTimeout(()=>beep(980,.08,.03,'triangle'), 80); break;
+        case 'danger': beep(160,.12,.06,'sawtooth'); setTimeout(()=>beep(120,.14,.06,'sawtooth'), 120); break;
+        case 'ding': beep(900,.08,.03,'sine'); break;
+        default: beep(440,.05,.02);
+      }
+    }
+
+    function toggleMusic(){
+      state.musicOn = !state.musicOn;
+      if(state.musicOn){
+        if(!ensureAC()) { toast('Music not supported in this browser.', true); state.musicOn=false; return }
+        if(AC.state==='suspended'){ AC.resume(); }
+        if(!musicTimer){ musicTimer = setInterval(musicTick, 900); }
+        addLog('Music enabled.');
+      } else {
+        if(musicTimer){ clearInterval(musicTimer); musicTimer=null; }
+        addLog('Music disabled.');
+      }
+      renderStats();
+    }
+
+    function musicTick(){
+      if(!AC) return; const t = AC.currentTime; const step = musicStepCount++ % 16;
+      // Simple ambient arpeggio in A minor
+      const scale = [220, 261.63, 293.66, 329.63, 349.23, 392.00];
+      const chord = (Math.floor(step/4)%2===0) ? [0,2,4] : [1,3,5];
+      const f = scale[ chord[ step%3 ] ];
+      // pad
+      const o = AC.createOscillator(); const g = AC.createGain();
+      o.type='sine'; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(0.006, t); g.gain.linearRampToValueAtTime(0.002, t+0.8);
+      const lp = AC.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(1200, t);
+      o.connect(g).connect(lp).connect(AC.destination); o.start(t); o.stop(t+0.85);
+      // occasional bubble
+      if(step%8===0){ const b = AC.createOscillator(); const gb = AC.createGain(); b.type='triangle'; b.frequency.setValueAtTime(660, t); gb.gain.setValueAtTime(0.01, t); gb.gain.exponentialRampToValueAtTime(0.0001, t+0.4); b.connect(gb).connect(AC.destination); b.start(t); b.stop(t+0.4); }
+    }
+
+    /*****************
+     * Simulation    *
+     *****************/
+    let loopId = null;
+    function start(){ if(loopId) return; loopId = setInterval(tick, TICK_MS) }
+    function stop(){ if(!loopId) return; clearInterval(loopId); loopId = null }
+
+    function tick(){
+      // Day progression
+      state.tick++;
+      if(state.tick % DAY_TICKS === 0){
+        state.day++;
+        dailyEvents();
+        // Small RP drip per day
+        state.research.points += 1;
+        renderStats();
+      }
+
+      // Market small random walk
+      const drift = rnd(-0.01,0.012);
+      state.market = clamp(state.market + drift, researchUnlocked('Market Analytics')?0.8:0.7, researchUnlocked('Market Analytics')?1.6:1.5);
+      if(state.market > state.stats.highestMarket) state.stats.highestMarket = state.market;
+
+      // Ponds update
+      for(const pond of state.ponds){
+        const cap = capacity(pond);
+        const load = pond.fish.length / cap; // 0..1
+        let filterEffect = 0.15 * pond.filterLvl; // up to 45%
+        if(researchUnlocked('Advanced Filters')) filterEffect *= 1.25;
+        const decay = (0.35 + load*0.9) * (1 - filterEffect); // per day baseline
+        pond.water = clamp(pond.water - decay*(TICK_MS/DAY_TICKS)/1.2, 0, 100);
+        if(researchUnlocked('Aeration')) pond.water = clamp(pond.water + 0.06, 0, 100);
+
+        for(const f of pond.fish){
+          const s = SPECIES[f.species];
+          const hungerGain = 0.9*s.feed * (1 - 0.22*pond.feederLvl);
+          f.hunger = clamp(f.hunger + hungerGain, 0, 100);
+          if(f.hunger > 55 && state.feed > 0){
+            const serve = Math.min(35, f.hunger);
+            f.hunger = clamp(f.hunger - serve, 0, 100);
+            state.feed -= 1;
+          }
+          const waterPenalty = (50 - (pond.water-50)) / 90; // worse <50
+          const hungerPenalty = (f.hunger-40) / 180;        // worse >40
+          f.health = clamp(f.health - Math.max(0, waterPenalty) - Math.max(0, hungerPenalty), 0, 100);
+          const env = Math.max(0, (pond.water/100) * (1 - f.hunger/130));
+          const growthBase = (s.growthRate * (1 + pond.geneticLvl*0.06) * (1 + f.genetics)) * gsGrowthMult();
+          f.growth = clamp(f.growth + env * growthBase, 0, 100);
+          moveFishSprite(pond.id, f);
+        }
+
+        if(pond.autoSell && researchUnlocked('Auto-Harvest')){ autoSellMature(pond); }
+
+        const before = pond.fish.length;
+        pond.fish = pond.fish.filter(f => f.health > 0);
+        const dead = before - pond.fish.length;
+        if(dead>0){ addLog(`Lost ${dead} fish in ${pond.name} due to poor conditions.`, 'danger'); sfx('danger') }
+      }
+
+      checkAchievements();
+      render();
+    }
+
+    function dailyEvents(){
+      const roll = Math.random();
+      if(roll < 0.5){
+        const swing = researchUnlocked('Market Analytics') ? rnd(-0.12,0.16) : rnd(-0.2, 0.25);
+        state.market = clamp(state.market * (1+swing), researchUnlocked('Market Analytics')?0.8:0.6, researchUnlocked('Market Analytics')?1.6:1.8);
+        addLog(`Market shift: prices ${(swing>=0?'+':'')}${(swing*100).toFixed(0)}%. New index ${state.market.toFixed(2)}×.`); sfx('ding');
+      }else if(roll < 0.7){
+        const pond = pickPond(); if(!pond) return;
+        const guardMit = pond.guardLvl*0.35; // 0..70%
+        if(Math.random() < (0.6 - guardMit)){
+          const take = Math.max(0, Math.floor(pond.fish.length * rnd(0.08, 0.22)));
+          pond.fish.splice(0, take);
+          addLog(`Predators hit ${pond.name}! Lost ${take} fish. Upgrade guards to prevent this.`, 'danger'); sfx('danger');
+        }else{
+          addLog(`Predators scouted ${pond.name}, but your guards deterred them.`); sfx('ding');
+          state.stats.predatorDeterred++;
+        }
+      }else if(roll < 0.85){
+        const pond = pickPond(); if(!pond) return;
+        const drop = rnd(8,18) * (1 - 0.12*pond.filterLvl);
+        pond.water = clamp(pond.water - drop, 0, 100);
+        addLog(`Storm splashed debris into ${pond.name}. Water quality -${drop.toFixed(0)}.`); sfx('danger');
+      }else{
+        const pond = pickPond(); if(!pond) return;
+        if(pond.water < 55){
+          const sick = Math.floor(pond.fish.length * rnd(0.1,0.25));
+          for(let i=0;i<sick;i++){
+            const f = pond.fish[i]; if(!f) break; f.health = clamp(f.health - rnd(10,25)*(1-0.2*pond.filterLvl), 0, 100);
+          }
+          addLog(`Minor disease event in ${pond.name}. Filters can reduce this.`, 'danger'); sfx('danger');
+        }else{
+          addLog(`Clean week! Healthy gains across ponds.`); sfx('ding');
+        }
+      }
+    }
+
+    function pickPond(){ return state.ponds[Math.floor(Math.random()*state.ponds.length)] }
+
+    /*****************
+     * DOM Rendering *
+     *****************/
+    const el = {
+      ponds: document.getElementById('ponds'),
+      log: document.getElementById('log'),
+      funds: document.getElementById('funds'),
+      day: document.getElementById('day'),
+      market: document.getElementById('market'),
+      rp: document.getElementById('rp'),
+      gs: document.getElementById('gs'),
+      feed: document.getElementById('feed'),
+      pauseBtn: document.getElementById('pauseBtn'),
+      pixelBtn: document.getElementById('pixelBtn'),
+      musicBtn: document.getElementById('musicBtn'),
+      muteBtn: document.getElementById('muteBtn'),
+      shopList: document.getElementById('shopList'),
+      upgradeList: document.getElementById('upgradeList'),
+      researchList: document.getElementById('researchList'),
+      achList: document.getElementById('achList'),
+      geneticBtn: document.getElementById('geneticBoostBtn'),
+      genCapText: document.getElementById('genCapText'),
+      saveBtn: document.getElementById('saveBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      modal: document.getElementById('modal'),
+      modalTitle: document.getElementById('modalTitle'),
+      qtyInput: document.getElementById('qtyInput'),
+      confirmModal: document.getElementById('confirmModal'),
+      cancelModal: document.getElementById('cancelModal'),
+      runRev: document.getElementById('runRev'),
+      gsEarn: document.getElementById('gsEarn'),
+      prestigeBtn: document.getElementById('prestigeBtn'),
+    };
+
+    function render(){
+      renderStats();
+      renderPonds();
+      renderShop();
+      renderUpgrades();
+      renderResearch();
+      renderAchievements();
+      renderPrestige();
+    }
+
+    function renderStats(){
+      el.funds.textContent = money(state.funds);
+      el.day.textContent = state.day;
+      el.market.textContent = state.market.toFixed(2) + '×';
+      el.rp.textContent = state.research.points;
+      el.gs.textContent = state.meta.gs;
+      el.feed.textContent = state.feed;
+      document.body.classList.toggle('pixel', state.pixelMode);
+      el.muteBtn.textContent = state.muted ? '🔇 Muted' : '🔊 Sound';
+      el.musicBtn.textContent = state.musicOn ? '🎵 Music ON' : '🎵 Music';
+      el.pixelBtn.textContent = state.pixelMode ? '🧩 Pixel ON' : '🎨 Pixel';
+      el.genCapText.textContent = researchUnlocked('Breeding Program')? '+36%' : '+24%';
+    }
+
+    function renderLog(){
+      el.log.innerHTML = state.log.slice(0,80).map(item => `<p class="${item.kind==='danger'?'danger-text':'muted'}">${new Date(item.t).toLocaleTimeString()} — ${item.msg}</p>`).join('');
+      el.log.scrollTop = 0;
+    }
+
+    function renderPonds(){
+      el.ponds.innerHTML = '';
+      state.ponds.forEach((pond, idx) => {
+        const cap = capacity(pond);
+        const sel = state.selectedPond === idx ? 'outline:2px solid var(--accent);' : '';
+        const div = document.createElement('div');
+        div.className = 'pond';
+        div.style = sel;
+        const autoLabel = pond.autoSell ? 'Auto‑Sell: ON' : 'Auto‑Sell: OFF';
+        const autoDisabled = researchUnlocked('Auto-Harvest') ? '' : 'disabled';
+        div.innerHTML = `
+          <div class="pond-head">
+            <div class="pond-title">${pond.name}</div>
+            <div class="pond-stats">
+              <span title="Water quality"><svg width="14" height="14"><circle cx="7" cy="7" r="6" fill="${pond.water>70?'#62ffa3': pond.water>45?'#ffcc66':'#ff7a7a'}"/></svg></span>
+              <div class="bar" title="Capacity ${pond.fish.length}/${cap}"><span style="width:${(pond.fish.length/cap)*100}%"></span></div>
+              <span class="small">${pond.fish.length}/${cap}</span>
+            </div>
+          </div>
+          <div class="pond-canvas" id="pond-${pond.id}"></div>
+          <div class="pond-actions">
+            <button class="btn" data-act="feed">Feed +10</button>
+            <button class="btn" data-act="clean">Clean (${money(pondCleanCost(pond))})</button>
+            <button class="btn green" data-act="sell">Sell Mature</button>
+            <button class="btn" data-act="rename">Rename</button>
+            <button class="btn" data-act="autosell" ${autoDisabled}>${autoLabel}</button>
+          </div>`;
+
+        div.addEventListener('click', (e)=>{
+          if(!(e.target instanceof HTMLButtonElement)){
+            state.selectedPond = idx; render();
+          }
+        });
+
+        div.querySelectorAll('button').forEach(btn=>btn.addEventListener('click', (ev)=>{
+          const act = ev.currentTarget.getAttribute('data-act');
+          if(act==='feed') manualFeed(pond);
+          if(act==='clean') cleanPond(pond);
+          if(act==='sell') sellMature(pond);
+          if(act==='rename') renamePond(pond);
+          if(act==='autosell' && researchUnlocked('Auto-Harvest')){ pond.autoSell = !pond.autoSell; addLog(`${pond.name} Auto‑Sell ${pond.autoSell?'enabled':'disabled'}.`); sfx('ding'); render(); }
+          ev.stopPropagation();
+        }));
+
+        el.ponds.appendChild(div);
+        drawFishSprites(pond);
+      });
+    }
+
+    function drawFishSprites(pond){
+      const canvas = document.getElementById('pond-'+pond.id);
+      canvas.innerHTML = '';
+      const w = canvas.clientWidth || 280;
+      const h = canvas.clientHeight || 160;
+      for(const f of pond.fish){
+        const node = document.createElement('div');
+        node.className = 'fish';
+        node.id = 'fish-'+f.id;
+        node.style.left = (f.x/100*w) + 'px';
+        node.style.top = (f.y/100*h) + 'px';
+        node.style.transform = `scale(${1 + f.growth/220}) rotate(${f.dir>0?0:180}deg)`;
+        node.innerHTML = fishSVG(SPECIES[f.species].color, f.growth>=100);
+        canvas.appendChild(node);
+      }
+    }
+
+    function moveFishSprite(pondId, f){
+      const canvas = document.getElementById('pond-'+pondId);
+      if(!canvas) return;
+      const w = canvas.clientWidth || 280;
+      const h = canvas.clientHeight || 160;
+      f.x += f.dir * f.speed * (100/w) * 2.2;
+      if(f.x < 5){ f.x = 5; f.dir = 1 }
+      if(f.x > 95){ f.x = 95; f.dir = -1 }
+      f.y = clamp(f.y + rnd(-1.2,1.2), 10, 92);
+      const node = document.getElementById('fish-'+f.id);
+      if(!node) return;
+      node.style.left = (f.x/100*w) + 'px';
+      node.style.top = (f.y/100*h) + 'px';
+      node.style.transform = `scale(${1 + f.growth/220}) rotate(${f.dir>0?0:180}deg)`;
+      const mature = f.growth>=100;
+      if(mature && !node.dataset.m){ node.dataset.m=1; node.innerHTML = fishSVG(SPECIES[f.species].color, true) }
+    }
+
+    function fishSVG(color, mature=false){
+      if(!state.pixelMode){
+        const ring = mature ? `<circle cx="18" cy="8" r="7.2" fill="none" stroke="${'#ffd369'}" stroke-width="1.8" opacity="0.9" />` : '';
+        return `
+        <svg viewBox="0 0 28 16" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="g" x1="0" x2="1">
+              <stop offset="0%" stop-color="${color}" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#ffffff" stop-opacity="0.85"/>
+            </linearGradient>
+          </defs>
+          ${ring}
+          <path d="M2 8 L8 4 Q16 1 24 8 Q16 15 8 12 Z" fill="url(#g)" />
+          <circle cx="9" cy="7" r="1.2" fill="#000" opacity="0.7"/>
+          <path d="M24 8 L27 5 L27 11 Z" fill="url(#g)"/>
+        </svg>`
+      } else {
+        const border = mature ? `<rect x="1" y="1" width="22" height="12" fill="none" stroke="#ffd369" stroke-width="1"/>` : '';
+        return `
+        <svg viewBox="0 0 24 14" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+          ${border}
+          <rect x="8" y="6" width="6" height="2" fill="#000" opacity="0.5"/>
+          <rect x="3" y="6" width="9" height="4" fill="${color}"/>
+          <rect x="12" y="5" width="5" height="6" fill="#fff" opacity="0.7"/>
+          <rect x="17" y="6" width="4" height="3" fill="${color}"/>
+          <rect x="20" y="5" width="3" height="5" fill="${color}"/>
+          <rect x="7" y="6" width="1" height="1" fill="#000"/>
+        </svg>`
+      }
+    }
+
+    /*****************
+     * Actions       *
+     *****************/
+    function manualFeed(pond){
+      const need = Math.min(10, state.feed);
+      if(need<=0){ toast('No pellets left. Buy feed in Shop.', true); sfx('danger'); return }
+      state.feed -= need;
+      for(const f of pond.fish){ f.hunger = clamp(f.hunger - need*2/pond.fish.length, 0, 100) }
+      addLog(`Fed ${need} pellets to ${pond.name}.`); sfx('click');
+      render();
+    }
+
+    function cleanPond(pond){
+      const cost = pondCleanCost(pond);
+      if(!canAfford(cost)){ toast('Not enough funds to clean.', true); sfx('danger'); return }
+      state.funds -= cost; pond.water = Math.max(pond.water, 70)+25; pond.water = Math.min(100, pond.water);
+      addLog(`Cleaned ${pond.name}. Water quality restored.`); sfx('buy');
+      render();
+    }
+
+    function sellMature(pond){
+      let sold = 0, total = 0, salmon = 0;
+      pond.fish = pond.fish.filter(f => {
+        if(f.growth >= 100){ sold++; const p = sellPrice(f); total += p; if(f.species==='Salmon') salmon++; return false }
+        return true
+      });
+      if(sold===0){ toast('No mature fish to sell yet.', true); sfx('danger'); return }
+      state.funds += total;
+      const rpGain = Math.max(1, Math.floor(total/400));
+      state.research.points += rpGain;
+      state.stats.fishSold += sold; state.stats.salmonSold += salmon;
+      state.meta.runEarnings += total; state.meta.lifetimeEarnings += total;
+      addLog(`Sold ${sold} fish from ${pond.name} for ${money(total)} (+${rpGain} RP).`); sfx('sell');
+      checkAchievements();
+      render();
+    }
+
+    function autoSellMature(pond){
+      let sold = 0, total = 0, salmon=0;
+      const keep = [];
+      for(const f of pond.fish){
+        if(f.growth >= 100){ sold++; total += sellPrice(f); if(f.species==='Salmon') salmon++; } else keep.push(f);
+      }
+      if(sold>0){
+        pond.fish = keep; state.funds += total; const rpGain = Math.max(1, Math.floor(total/400)); state.research.points += rpGain;
+        state.stats.fishSold += sold; state.stats.salmonSold += salmon;
+        state.meta.runEarnings += total; state.meta.lifetimeEarnings += total;
+        addLog(`Auto‑sold ${sold} fish from ${pond.name} for ${money(total)} (+${rpGain} RP).`); sfx('sell');
+      }
+    }
+
+    function renamePond(pond){
+      const val = prompt('Rename pond:', pond.name);
+      if(!val) return; pond.name = val.slice(0,32); render();
+    }
+
+    // Shop & Upgrades
+    function renderShop(){
+      const idx = state.selectedPond;
+      const pond = state.ponds[idx];
+      if(!pond){ el.shopList.innerHTML = '<div class="small">Select a pond.</div>'; return }
+
+      const items = [];
+      for(const name in SPECIES){
+        items.push({
+          title: name + ' Eggs',
+          desc: `Base price ${money(SPECIES[name].basePrice)} when mature. Growth rate ${(SPECIES[name].growthRate*100).toFixed(0)}%.`,
+          price: eggCost(name),
+          action: ()=> openQtyModal(`Buy ${name} eggs`, (qty)=>{
+            const cap = capacity(pond) - pond.fish.length;
+            if(qty>cap){ toast(`Not enough space. You can add up to ${cap}.`, true); sfx('danger'); return }
+            const cost = qty * eggCost(name);
+            if(!canAfford(cost)){ toast('Not enough funds.', true); sfx('danger'); return }
+            state.funds -= cost; state.stats.eggsBought += qty;
+            for(let i=0;i<qty;i++){ pond.fish.push(makeFish(name, pond.geneticLvl*0.06)) }
+            addLog(`Added ${qty} ${name} to ${pond.name}. Cost ${money(cost)}.`); sfx('buy');
+            checkAchievements();
+            render();
+          })
+        })
+      }
+      items.push({ title:'Pellet Feed ×N', desc:'Auto-feeders & manual feeding consume pellets. Keep some in stock.', price: 0, action: ()=> {
+        openQtyModal('Buy feed (pellets)', (qty)=>{
+          const cost = feedCost(qty);
+          if(!canAfford(cost)){ toast('Not enough funds.', true); sfx('danger'); return }
+          state.funds -= cost; state.feed += qty; addLog(`Bought ${qty} pellets for ${money(cost)}.`); sfx('buy'); render();
+        }, 25)
+      }});
+      items.push({ title:'New Pond', desc:'Expand your operation with another pond.', price: 600, action: ()=>{
+        if(state.ponds.length>=6){ toast('Max ponds reached.'); return }
+        if(!canAfford(600)){ toast('Not enough funds.', true); sfx('danger'); return }
+        state.funds -= 600; state.ponds.push(mkPond('New Pond #' + (state.ponds.length+1))); addLog('Built a new pond!'); sfx('upgrade');
+        checkAchievements();
+        render();
+      }});
+
+      el.shopList.innerHTML = items.map(it=> `
+        <div class="card">
+          <h4>${it.title}</h4>
+          <p class="small">${it.desc}</p>
+          <div class="row">
+            <span class="price">${it.price? money(it.price) : ''}</span>
+            <button class="btn green">Buy</button>
+          </div>
+        </div>`).join('');
+      [...el.shopList.querySelectorAll('.card')].forEach((card,i)=>{
+        card.querySelector('button').addEventListener('click', items[i].action)
+      })
+    }
+
+    function renderUpgrades(){
+      const pond = state.ponds[state.selectedPond];
+      if(!pond){ el.upgradeList.innerHTML = '<div class="small">Select a pond.</div>'; return }
+      const up = [
+        {
+          name:'Capacity',
+          lvl: pond.capacityLvl,
+          desc:`Increase capacity by +3 per level. Current capacity: ${capacity(pond)}.`,
+          cost: 200 + pond.capacityLvl*180,
+          onBuy: ()=> { pond.capacityLvl++; state.stats.capacityUpgrades++; },
+        },
+        {
+          name:'Auto-Feeder',
+          lvl: pond.feederLvl,
+          desc:'Reduces hunger gain (keeps growth steady).',
+          cost: 180 + pond.feederLvl*160,
+          onBuy: ()=> pond.feederLvl++,
+        },
+        {
+          name:'Filter',
+          lvl: pond.filterLvl,
+          desc:'Slows water decay and disease. Essential for dense ponds.',
+          cost: 220 + pond.filterLvl*180,
+          onBuy: ()=> pond.filterLvl++,
+        },
+        {
+          name:'Guards',
+          lvl: pond.guardLvl,
+          desc:'Deter predators during night events.',
+          cost: 160 + pond.guardLvl*160,
+          onBuy: ()=> pond.guardLvl++,
+        },
+      ];
+      el.upgradeList.innerHTML = up.map(u=>`
+        <div class="card">
+          <h4>${u.name} (Lv.${u.lvl})</h4>
+          <p class="small">${u.desc}</p>
+          <div class="row">
+            <span class="price">${money(u.cost)}</span>
+            <button class="btn">Upgrade</button>
+          </div>
+        </div>`).join('');
+      [...el.upgradeList.querySelectorAll('.card')].forEach((card,i)=>{
+        card.querySelector('button').addEventListener('click', ()=>{
+          const u = up[i];
+          if(!canAfford(u.cost)){ toast('Not enough funds.', true); sfx('danger'); return }
+          state.funds -= u.cost; u.onBuy(); addLog(`${u.name} upgraded to Lv.${u.lvl+1}.`); sfx('upgrade'); checkAchievements(); render();
+        })
+      })
+    }
+
+    // Research tree
+    const TECH = [
+      { key:'Efficient Feed', cost:5,  desc:'Pellet costs -15%.' },
+      { key:'Hatchery',       cost:8,  desc:'Egg prices -10%.' },
+      { key:'Advanced Filters',cost:8, desc:'Filters are 25% more effective.' },
+      { key:'Aeration',       cost:6,  desc:'Water slowly regenerates each tick.' },
+      { key:'Market Analytics',cost:7, desc:'+5% sell price & calmer market swings.' },
+      { key:'Auto-Harvest',   cost:10, desc:'Unlock Auto‑Sell toggle on ponds.' },
+      { key:'Breeding Program',cost:12,desc:'Increase genetics cap to +36% (Lv.6).' },
+    ];
+
+    function researchUnlocked(key){ return !!state.research.unlocked[key] }
+
+    function buyTech(key, cost){
+      if(researchUnlocked(key)) return;
+      if(state.research.points < cost){ toast('Not enough RP.', true); sfx('danger'); return }
+      state.research.points -= cost;
+      state.research.unlocked[key] = true;
+      addLog(`Researched ${key}.`); sfx('upgrade');
+      checkAchievements();
+      render();
+    }
+
+    function renderResearch(){
+      el.researchList.innerHTML = TECH.map(t=>{
+        const owned = researchUnlocked(t.key);
+        return `
+          <div class="card">
+            <h4>${t.key}</h4>
+            <p class="small">${t.desc}</p>
+            <div class="row">
+              <span class="price">${owned? 'Unlocked' : (t.cost + ' RP')}</span>
+              <button class="btn ${owned?'':'green'}" ${owned?'disabled':''}>${owned? 'Owned' : 'Research'}</button>
+            </div>
+          </div>`
+      }).join('');
+      [...el.researchList.querySelectorAll('.card')].forEach((card,i)=>{
+        const t = TECH[i]; const btn = card.querySelector('button');
+        if(!researchUnlocked(t.key)) btn.addEventListener('click', ()=> buyTech(t.key, t.cost));
+      });
+    }
+
+    // Achievements
+    const ACH = [
+      { key:'FIRST_SALE', title:'First Sale', desc:'Sell your first fish.', rp:2, cond:s=>s.stats.fishSold>=1 },
+      { key:'GRAND', title:'$1k Revenue', desc:'Reach $1,000 run revenue.', rp:2, cond:s=>s.meta.runEarnings>=1000 },
+      { key:'HATCHLING', title:'Hatchling Hand', desc:'Buy 50 eggs.', rp:3, cond:s=>s.stats.eggsBought>=50 },
+      { key:'BARON', title:'Pond Baron', desc:'Own 3 ponds.', rp:3, cond:s=>s.ponds.length>=3 },
+      { key:'RESEARCHER', title:'Researcher', desc:'Unlock 3 techs.', rp:3, cond:s=>Object.keys(s.research.unlocked).length>=3 },
+      { key:'HIGH_MARKET', title:'Bull Market', desc:'Hit market 1.50×.', rp:2, cond:s=>s.stats.highestMarket>=1.5 },
+      { key:'GUARD', title:'Night Watch', desc:'Deter a predator.', rp:2, cond:s=>s.stats.predatorDeterred>=1 },
+      { key:'SALMON', title:'Salmon Seller', desc:'Sell a Salmon.', rp:2, cond:s=>s.stats.salmonSold>=1 },
+      { key:'TYCOON', title:'Tycoon', desc:'Earn $50,000 lifetime.', rp:5, cond:s=>s.meta.lifetimeEarnings>=50000 },
+      { key:'CAPACITY10', title:'Bigger Ponds', desc:'Upgrade capacity 10× total.', rp:4, cond:s=>s.stats.capacityUpgrades>=10 },
+    ];
+
+    function checkAchievements(){
+      let unlockedNow = 0;
+      for(const a of ACH){
+        if(!state.achievements[a.key] && a.cond(state)){
+          state.achievements[a.key] = true;
+          state.research.points += a.rp;
+          addLog(`🏆 Achievement unlocked: ${a.title} (+${a.rp} RP)`); sfx('ding');
+          unlockedNow++;
+        }
+      }
+      if(unlockedNow>0) renderAchievements();
+    }
+
+    function renderAchievements(){
+      el.achList.innerHTML = ACH.map(a=>{
+        const owned = !!state.achievements[a.key];
+        return `
+          <div class="card">
+            <h4>${owned?'✅ ':'⬜ '}${a.title}</h4>
+            <p class="small">${a.desc}</p>
+            <div class="row">
+              <span class="price">${owned? 'Unlocked' : 'Locked'} • +${a.rp} RP</span>
+              <button class="btn" disabled>${owned? '🎉' : '—'}</button>
+            </div>
+          </div>`
+      }).join('');
+    }
+
+    // Genetics panel
+    el.geneticBtn.addEventListener('click', ()=>{
+      const pond = state.ponds[state.selectedPond]; if(!pond) return toast('Select a pond first.', true);
+      const cap = researchUnlocked('Breeding Program') ? 6 : 4;
+      if(pond.geneticLvl>=cap) return toast('Genetic boost maxed for this pond.');
+      const cost = 260 + pond.geneticLvl*220;
+      if(!canAfford(cost)) return toast('Not enough funds.', true);
+      state.funds -= cost; pond.geneticLvl += 1; addLog(`${pond.name} selective breeding improved. Growth +6% (Lv.${pond.geneticLvl}).`); sfx('upgrade');
+      for(const f of pond.fish){ f.genetics = (pond.geneticLvl*0.06) }
+      render();
+    })
+
+    // Prestige
+    function gsEarnNow(){ return Math.floor(state.meta.runEarnings / 20000) }
+
+    function renderPrestige(){
+      el.runRev.textContent = money(state.meta.runEarnings);
+      el.gsEarn.textContent = gsEarnNow();
+    }
+
+    el.prestigeBtn.addEventListener('click', ()=>{
+      const earn = gsEarnNow();
+      if(!confirm(`Prestige now for ${earn} GS? This resets ponds, funds, and research.`)) return;
+      state.meta.gs += earn; state.meta.prestige += 1; state.meta.runEarnings = 0;
+      // Reset run progress
+      state.day=1; state.tick=0; state.funds=500; state.feed=40; state.market=1.0; state.selectedPond=0; state.research={points:0,unlocked:{}}; state.ponds=[ mkPond('Starter Pond') ];
+      addLog(`Prestiged! You now have ${state.meta.gs} GS. Sell prices +${(state.meta.gs*2)}%, growth +${Math.floor(state.meta.gs/3)}%.`);
+      sfx('upgrade');
+      render(); save();
+    });
+
+    // Modal helpers
+    function openQtyModal(title, onConfirm, defaultQty=10){
+      el.modalTitle.textContent = title;
+      el.qtyInput.value = String(defaultQty);
+      el.modal.classList.add('active');
+      const confirm = ()=>{
+        const qty = Math.max(1, Math.floor(Number(el.qtyInput.value)||1));
+        onConfirm(qty);
+        closeModal();
+      }
+      el.confirmModal.onclick = confirm;
+      el.cancelModal.onclick = closeModal;
+      function closeModal(){ el.modal.classList.remove('active'); el.confirmModal.onclick = null; el.cancelModal.onclick=null }
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e)=>{
+      if(e.code==='Space'){ e.preventDefault(); togglePause() }
+      if(e.key==='s' || e.key==='S'){ const pond = state.ponds[state.selectedPond]; if(pond) sellMature(pond) }
+      if(e.key==='a' || e.key==='A'){ const pond = state.ponds[state.selectedPond]; if(pond && researchUnlocked('Auto-Harvest')){ pond.autoSell=!pond.autoSell; addLog(`${pond.name} Auto‑Sell ${pond.autoSell?'enabled':'disabled'}.`); sfx('ding'); render(); } }
+      if(e.key==='m' || e.key==='M'){ toggleMute() }
+    });
+
+    // Tabs
+    document.querySelectorAll('.tab').forEach(tab=>{
+      tab.addEventListener('click', ()=>{
+        document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+        tab.classList.add('active');
+        const id = tab.dataset.tab;
+        document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+        document.getElementById('panel-'+id).classList.add('active');
+      })
+    })
+
+    // Top buttons
+    el.pauseBtn.addEventListener('click', togglePause);
+    el.pixelBtn.addEventListener('click', ()=>{ state.pixelMode=!state.pixelMode; render(); sfx('click') });
+    el.musicBtn.addEventListener('click', ()=>{ toggleMusic(); sfx('click'); });
+    el.muteBtn.addEventListener('click', toggleMute);
+    function toggleMute(){ state.muted=!state.muted; render(); }
+
+    el.saveBtn.addEventListener('click', save);
+    el.resetBtn.addEventListener('click', ()=>{
+      if(!confirm('Reset game? This cannot be undone.')) return;
+      localStorage.removeItem(SAVE_KEY); location.reload();
+    });
+
+    function togglePause(){
+      state.running = !state.running;
+      if(state.running){ start(); el.pauseBtn.textContent = '⏸️ Pause'; addLog('Simulation resumed.'); sfx('ding') } else { stop(); el.pauseBtn.textContent = '▶️ Resume'; addLog('Simulation paused.'); sfx('click') }
+    }
+
+    /*****************
+     * Boot          *
+     *****************/
+    load();
+    render();
+    renderLog();
+    start();
+
+    if(!localStorage.getItem(SAVE_KEY)){
+      addLog('Welcome! Buy some eggs in the Shop and watch them grow. Clean water & pellets keep growth fast. Sell fish to earn RP for research.');
+      addLog('Tip: Prestige later to gain permanent Golden Scales bonuses.');
+    }
+  })();
+  </script>
+</body>
+</html>
